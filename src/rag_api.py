@@ -9,7 +9,15 @@ uvicorn rag_api:app --reload
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from search import getResults, RagResponse
+from llm import llm_explain
 
+ 
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
 
 class RequestText(BaseModel):
     prompt:str
@@ -17,6 +25,7 @@ class RequestText(BaseModel):
 class ResponseText(BaseModel):
     prompt:str
     chunks:list[str]
+
 
 app = FastAPI()
 
@@ -28,7 +37,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.post("/query")
+@app.get("/health")
+def get_health()->str:
+    return "API is running"
+
+
+@app.post("/getchunks")
 def query(request: RequestText)-> ResponseText:
     try:
         result = getResults(request.prompt)
@@ -39,4 +53,18 @@ def query(request: RequestText)-> ResponseText:
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))    
 
+"""
+prompt
+What are my rights as consumer
+"""
 
+@app.post("/explain")
+def explain(request: RequestText)-> str:
+    try:
+        result = getResults(request.prompt).retrieved_chunks
+        text = " ".join(result)
+        response = llm_explain(text)
+        return response.text
+      
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))  
